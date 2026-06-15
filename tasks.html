@@ -1,0 +1,618 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="タスク">
+<meta name="theme-color" content="#ffffff">
+<title>タスク管理</title>
+<link rel="manifest" href="data:application/json,{&quot;name&quot;:&quot;タスク管理&quot;,&quot;short_name&quot;:&quot;タスク&quot;,&quot;start_url&quot;:&quot;.&quot;,&quot;display&quot;:&quot;standalone&quot;,&quot;background_color&quot;:&quot;#f9f9f7&quot;,&quot;theme_color&quot;:&quot;#ffffff&quot;}">
+<style>
+  :root {
+    --bg: #f9f9f7;
+    --surface: #ffffff;
+    --border: #e8e6e0;
+    --border-strong: #d0cdc5;
+    --text: #1a1a18;
+    --text-sub: #6b6a65;
+    --text-hint: #a0a09a;
+    --accent: #1D9E75;
+    --accent-light: #e1f5ee;
+    --accent-text: #085041;
+    --red: #c94040;
+    --red-light: #fdf0f0;
+    --amber: #b06a10;
+    --amber-light: #fef4e4;
+    --radius: 14px;
+    --radius-sm: 8px;
+    --safe-bottom: env(safe-area-inset-bottom, 0px);
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #141412;
+      --surface: #1e1e1c;
+      --border: #2e2e2a;
+      --border-strong: #3e3e3a;
+      --text: #f0ede8;
+      --text-sub: #9a9890;
+      --text-hint: #5a5a54;
+      --accent: #1D9E75;
+      --accent-light: #0a2e22;
+      --accent-text: #5dcaa5;
+      --red: #e06060;
+      --red-light: #2a1414;
+      --amber: #d4900a;
+      --amber-light: #2a1e06;
+    }
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+  body {
+    font-family: -apple-system, 'Hiragino Sans', 'Yu Gothic UI', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100dvh;
+    overscroll-behavior: none;
+  }
+
+  /* ── Header ── */
+  .header {
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    padding: 16px 20px 12px;
+    padding-top: calc(16px + env(safe-area-inset-top, 0px));
+  }
+  .header-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 12px;
+  }
+  .header h1 {
+    font-size: 22px;
+    font-weight: 700;
+    letter-spacing: -0.5px;
+  }
+  .header-date {
+    font-size: 13px;
+    color: var(--text-sub);
+  }
+  .stats-row {
+    display: flex;
+    gap: 8px;
+  }
+  .stat-pill {
+    font-size: 12px;
+    padding: 4px 10px;
+    border-radius: 20px;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    color: var(--text-sub);
+    font-weight: 500;
+  }
+  .stat-pill.red { background: var(--red-light); color: var(--red); border-color: transparent; }
+
+  /* ── Filters ── */
+  .filter-scroll {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    padding: 12px 20px;
+    display: flex;
+    gap: 6px;
+    border-bottom: 1px solid var(--border);
+    background: var(--surface);
+  }
+  .filter-scroll::-webkit-scrollbar { display: none; }
+  .filter-btn {
+    white-space: nowrap;
+    font-size: 13px;
+    padding: 6px 14px;
+    border-radius: 20px;
+    border: 1px solid var(--border);
+    background: transparent;
+    color: var(--text-sub);
+    cursor: pointer;
+    font-family: inherit;
+    transition: all 0.12s;
+    font-weight: 500;
+  }
+  .filter-btn.active {
+    background: var(--text);
+    color: var(--surface);
+    border-color: var(--text);
+  }
+
+  /* ── Task list ── */
+  .task-list {
+    padding: 12px 16px;
+    padding-bottom: calc(100px + var(--safe-bottom));
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .task-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 14px 14px 12px;
+    display: flex;
+    gap: 12px;
+    align-items: flex-start;
+    transition: opacity 0.2s;
+    position: relative;
+  }
+  .task-card.done { opacity: 0.45; }
+
+  .check-circle {
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    border: 2px solid var(--border-strong);
+    background: transparent;
+    cursor: pointer;
+    flex-shrink: 0;
+    margin-top: 1px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.15s;
+    -webkit-appearance: none;
+    appearance: none;
+  }
+  .check-circle.checked {
+    background: var(--accent);
+    border-color: var(--accent);
+  }
+  .check-circle.checked::after {
+    content: '';
+    width: 5px;
+    height: 9px;
+    border: 2px solid white;
+    border-top: none;
+    border-left: none;
+    transform: rotate(45deg) translateY(-1px);
+    display: block;
+  }
+
+  .task-body { flex: 1; min-width: 0; }
+  .task-title {
+    font-size: 15px;
+    font-weight: 500;
+    line-height: 1.4;
+    margin-bottom: 6px;
+    word-break: break-all;
+  }
+  .task-card.done .task-title {
+    text-decoration: line-through;
+    color: var(--text-hint);
+  }
+  .task-meta { display: flex; gap: 5px; flex-wrap: wrap; align-items: center; }
+
+  .badge {
+    font-size: 11px;
+    font-weight: 600;
+    padding: 2px 8px;
+    border-radius: 20px;
+  }
+  .badge-work    { background: #e6f1fb; color: #0c447c; }
+  .badge-private { background: #eeedfe; color: #3c3489; }
+  .badge-health  { background: #eaf3de; color: #27500a; }
+  .badge-other   { background: #f1efe8; color: #444441; }
+  @media (prefers-color-scheme: dark) {
+    .badge-work    { background: #0c2a44; color: #85b7eb; }
+    .badge-private { background: #1e1a3a; color: #afa9ec; }
+    .badge-health  { background: #162808; color: #97c459; }
+    .badge-other   { background: #252522; color: #b4b2a9; }
+  }
+  .badge-pri-高 { background: var(--red-light); color: var(--red); }
+  .badge-pri-中 { background: var(--amber-light); color: var(--amber); }
+  .badge-pri-低 { background: var(--bg); color: var(--text-hint); border: 1px solid var(--border); }
+
+  .task-detail {
+    font-size: 13px;
+    color: var(--text-sub);
+    line-height: 1.5;
+    margin-bottom: 6px;
+    white-space: pre-wrap;
+    word-break: break-all;
+  }
+  .task-card.done .task-detail { color: var(--text-hint); }
+    font-size: 11px;
+    color: var(--text-hint);
+    display: flex;
+    align-items: center;
+    gap: 3px;
+  }
+  .due-label.overdue { color: var(--red); font-weight: 600; }
+
+  .delete-btn {
+    background: transparent;
+    border: none;
+    color: var(--text-hint);
+    cursor: pointer;
+    padding: 4px;
+    border-radius: 6px;
+    font-size: 18px;
+    line-height: 1;
+    flex-shrink: 0;
+    transition: color 0.12s;
+  }
+  .delete-btn:hover { color: var(--red); }
+
+  /* ── Empty ── */
+  .empty {
+    text-align: center;
+    padding: 60px 20px;
+    color: var(--text-hint);
+  }
+  .empty-icon { font-size: 40px; margin-bottom: 12px; }
+  .empty p { font-size: 14px; line-height: 1.6; }
+
+  /* ── Add FAB + Sheet ── */
+  .fab {
+    position: fixed;
+    bottom: calc(24px + var(--safe-bottom));
+    right: 20px;
+    width: 56px;
+    height: 56px;
+    border-radius: 50%;
+    background: var(--accent);
+    color: white;
+    border: none;
+    font-size: 28px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 4px 16px rgba(29,158,117,0.4);
+    z-index: 200;
+    transition: transform 0.15s;
+  }
+  .fab:active { transform: scale(0.93); }
+
+  .overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.4);
+    z-index: 300;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.2s;
+  }
+  .overlay.show { opacity: 1; pointer-events: all; }
+
+  .sheet {
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    background: var(--surface);
+    border-radius: 20px 20px 0 0;
+    padding: 20px 20px calc(20px + var(--safe-bottom));
+    z-index: 400;
+    transform: translateY(100%);
+    transition: transform 0.3s cubic-bezier(0.32,0.72,0,1);
+    max-height: 90dvh;
+    overflow-y: auto;
+  }
+  .sheet.show { transform: translateY(0); }
+
+  .sheet-handle {
+    width: 36px;
+    height: 4px;
+    background: var(--border-strong);
+    border-radius: 2px;
+    margin: 0 auto 20px;
+  }
+  .sheet h2 {
+    font-size: 17px;
+    font-weight: 700;
+    margin-bottom: 16px;
+  }
+
+  .form-group { margin-bottom: 12px; }
+  .form-label {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text-sub);
+    margin-bottom: 6px;
+    display: block;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+  }
+  .form-input {
+    width: 100%;
+    padding: 12px 14px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    background: var(--bg);
+    color: var(--text);
+    font-size: 15px;
+    font-family: inherit;
+    outline: none;
+    transition: border-color 0.15s;
+    -webkit-appearance: none;
+    appearance: none;
+  }
+  .form-input:focus { border-color: var(--accent); }
+
+  .seg-group {
+    display: flex;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    overflow: hidden;
+    background: var(--bg);
+  }
+  .seg-btn {
+    flex: 1;
+    padding: 9px 4px;
+    border: none;
+    background: transparent;
+    color: var(--text-sub);
+    font-size: 13px;
+    font-family: inherit;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.12s;
+    text-align: center;
+  }
+  .seg-btn + .seg-btn { border-left: 1px solid var(--border); }
+  .seg-btn.active {
+    background: var(--surface);
+    color: var(--text);
+    font-weight: 700;
+  }
+
+  .submit-btn {
+    width: 100%;
+    padding: 14px;
+    background: var(--accent);
+    color: white;
+    border: none;
+    border-radius: var(--radius-sm);
+    font-size: 16px;
+    font-weight: 700;
+    font-family: inherit;
+    cursor: pointer;
+    margin-top: 8px;
+    transition: opacity 0.12s;
+  }
+  .submit-btn:active { opacity: 0.85; }
+
+  /* ── Section labels ── */
+  .section-label {
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--text-hint);
+    letter-spacing: 0.8px;
+    text-transform: uppercase;
+    padding: 8px 4px 4px;
+  }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="header-top">
+    <h1>📋 タスク</h1>
+    <span class="header-date" id="header-date"></span>
+  </div>
+  <div class="stats-row" id="stats-row"></div>
+</div>
+
+<div class="filter-scroll" id="filter-scroll"></div>
+
+<div class="task-list" id="task-list"></div>
+
+<button class="fab" onclick="openSheet()" aria-label="タスクを追加">＋</button>
+
+<div class="overlay" id="overlay" onclick="closeSheet()"></div>
+
+<div class="sheet" id="sheet">
+  <div class="sheet-handle"></div>
+  <h2>タスクを追加</h2>
+
+  <div class="form-group">
+    <label class="form-label">タイトル</label>
+    <input class="form-input" type="text" id="inp-title" placeholder="何をしますか？" />
+  </div>
+
+  <div class="form-group">
+    <label class="form-label">詳細（任意）</label>
+    <textarea class="form-input" id="inp-detail" placeholder="メモや詳細を入力..." rows="3" style="resize:none;line-height:1.5"></textarea>
+  </div>
+
+  <div class="form-group">
+    <label class="form-label">カテゴリ</label>
+    <div class="seg-group" id="seg-cat">
+      <button class="seg-btn active" data-val="仕事" onclick="setSeg('cat',this)">💼 仕事</button>
+      <button class="seg-btn" data-val="プライベート" onclick="setSeg('cat',this)">🏠 私用</button>
+      <button class="seg-btn" data-val="健康" onclick="setSeg('cat',this)">🌿 健康</button>
+      <button class="seg-btn" data-val="その他" onclick="setSeg('cat',this)">📌 他</button>
+    </div>
+  </div>
+
+  <div class="form-group">
+    <label class="form-label">優先度</label>
+    <div class="seg-group" id="seg-pri">
+      <button class="seg-btn" data-val="高" onclick="setSeg('pri',this)">🔴 高</button>
+      <button class="seg-btn active" data-val="中" onclick="setSeg('pri',this)">🟡 中</button>
+      <button class="seg-btn" data-val="低" onclick="setSeg('pri',this)">⚪ 低</button>
+    </div>
+  </div>
+
+  <div class="form-group">
+    <label class="form-label">期日（任意）</label>
+    <input class="form-input" type="date" id="inp-date" />
+  </div>
+
+  <button class="submit-btn" onclick="addTask()">追加する</button>
+</div>
+
+<script>
+const STORAGE_KEY = 'hitoki_tasks_v1';
+let tasks = [];
+let filter = 'all';
+
+const CAT_CLASS = { '仕事':'badge-work','プライベート':'badge-private','健康':'badge-health','その他':'badge-other' };
+const FILTERS = [
+  { id:'all', label:'すべて' },
+  { id:'active', label:'未完了' },
+  { id:'done', label:'完了済み' },
+  { id:'仕事', label:'💼 仕事' },
+  { id:'プライベート', label:'🏠 私用' },
+  { id:'健康', label:'🌿 健康' },
+  { id:'高', label:'🔴 高優先度' },
+];
+
+function load() {
+  try { tasks = JSON.parse(localStorage.getItem(STORAGE_KEY)) || []; } catch { tasks = []; }
+}
+function save() {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(tasks));
+}
+function today() {
+  return new Date().toISOString().split('T')[0];
+}
+function fmtDate(d) {
+  if (!d) return null;
+  const [y,m,day] = d.split('-');
+  return `${parseInt(m)}/${parseInt(day)}`;
+}
+
+function openSheet() {
+  document.getElementById('overlay').classList.add('show');
+  document.getElementById('sheet').classList.add('show');
+  setTimeout(() => document.getElementById('inp-title').focus(), 300);
+}
+function closeSheet() {
+  document.getElementById('overlay').classList.remove('show');
+  document.getElementById('sheet').classList.remove('show');
+}
+
+function getSeg(id) {
+  return document.querySelector(`#seg-${id} .active`)?.dataset.val || '';
+}
+function setSeg(id, el) {
+  document.querySelectorAll(`#seg-${id} .seg-btn`).forEach(b => b.classList.remove('active'));
+  el.classList.add('active');
+}
+
+function addTask() {
+  const title = document.getElementById('inp-title').value.trim();
+  if (!title) { document.getElementById('inp-title').focus(); return; }
+  tasks.unshift({
+    id: Date.now(),
+    title,
+    detail: document.getElementById('inp-detail').value.trim() || null,
+    category: getSeg('cat'),
+    priority: getSeg('pri'),
+    dueDate: document.getElementById('inp-date').value || null,
+    done: false,
+  });
+  document.getElementById('inp-title').value = '';
+  document.getElementById('inp-detail').value = '';
+  document.getElementById('inp-date').value = '';
+  save();
+  closeSheet();
+  render();
+}
+
+function toggleDone(id) {
+  const t = tasks.find(t => t.id === id);
+  if (t) { t.done = !t.done; save(); render(); }
+}
+function deleteTask(id) {
+  tasks = tasks.filter(t => t.id !== id);
+  save();
+  render();
+}
+
+function setFilter(f) {
+  filter = f;
+  render();
+}
+
+function filtered() {
+  return tasks.filter(t => {
+    if (filter === 'active') return !t.done;
+    if (filter === 'done') return t.done;
+    if (['仕事','プライベート','健康','その他'].includes(filter)) return t.category === filter && !t.done;
+    if (['高','中','低'].includes(filter)) return t.priority === filter && !t.done;
+    return true;
+  }).sort((a,b) => {
+    if (a.done !== b.done) return a.done ? 1 : -1;
+    const PRI = { '高':0,'中':1,'低':2 };
+    return (PRI[a.priority]||1) - (PRI[b.priority]||1);
+  });
+}
+
+function render() {
+  // header date
+  document.getElementById('header-date').textContent =
+    new Date().toLocaleDateString('ja-JP',{month:'long',day:'numeric',weekday:'short'});
+
+  // stats
+  const total = tasks.length;
+  const done = tasks.filter(t => t.done).length;
+  const active = total - done;
+  const highPri = tasks.filter(t => t.priority === '高' && !t.done).length;
+  document.getElementById('stats-row').innerHTML =
+    `<span class="stat-pill">未完了 ${active}</span>` +
+    `<span class="stat-pill">完了 ${done}</span>` +
+    (highPri ? `<span class="stat-pill red">🔴 高優先度 ${highPri}</span>` : '');
+
+  // filters
+  document.getElementById('filter-scroll').innerHTML = FILTERS.map(f =>
+    `<button class="filter-btn ${filter===f.id?'active':''}" onclick="setFilter('${f.id}')">${f.label}</button>`
+  ).join('');
+
+  // tasks
+  const list = filtered();
+  const el = document.getElementById('task-list');
+  if (!list.length) {
+    el.innerHTML = `<div class="empty">
+      <div class="empty-icon">${filter==='done'?'✅':'🎉'}</div>
+      <p>${filter==='done'?'完了済みのタスクはありません':'タスクがありません<br>＋ボタンで追加しましょう'}</p>
+    </div>`;
+    return;
+  }
+  el.innerHTML = list.map(t => {
+    const overdue = t.dueDate && t.dueDate < today() && !t.done;
+    return `<div class="task-card ${t.done?'done':''}">
+      <button class="check-circle ${t.done?'checked':''}" onclick="toggleDone(${t.id})" aria-label="${t.done?'未完了に戻す':'完了にする'}"></button>
+      <div class="task-body">
+        <div class="task-title">${esc(t.title)}</div>
+        ${t.detail ? `<div class="task-detail">${esc(t.detail)}</div>` : ''}
+        <div class="task-meta">
+          <span class="badge ${CAT_CLASS[t.category]||'badge-other'}">${t.category}</span>
+          <span class="badge badge-pri-${t.priority}">${t.priority}優先</span>
+          ${t.dueDate ? `<span class="due-label ${overdue?'overdue':''}">${overdue?'⚠️ 期限切れ · ':'📅 '}${fmtDate(t.dueDate)}</span>` : ''}
+        </div>
+      </div>
+      <button class="delete-btn" onclick="deleteTask(${t.id})" aria-label="削除">×</button>
+    </div>`;
+  }).join('');
+}
+
+function esc(s) {
+  return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+
+document.getElementById('sheet').addEventListener('touchstart', e => e.stopPropagation(), {passive:true});
+
+load();
+render();
+</script>
+</body>
+</html>
